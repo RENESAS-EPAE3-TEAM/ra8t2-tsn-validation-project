@@ -1,0 +1,10 @@
+collapse/module.driver.ether_on_rmac.1553703490=false
+collapse/module.driver.ether_on_rmac.177424525=false
+collapse/module.driver.ether_phy_on_rmac_phy.1071422825=false
+collapse/module.driver.ether_phy_on_rmac_phy.1271715216=false
+collapse/module.driver.layer3_switch.1708925424=false
+collapse/module.middleware.gptp_eswm.1630028968=false
+collapse/module.middleware.gptp_middleware.103434097=false
+collapse/module.middleware.lwip_sys_baremetal.1814259026=false
+collapse/module.middleware.lwip_tcpip.96710582=false
+eclipse.preferences.version=1
