@@ -1,0 +1,30 @@
+--- a/ra/fsp/src/r_rmac_phy/targets/VSC8541/r_rmac_phy_target_vsc8541.c
++++ b/ra/fsp/src/r_rmac_phy/targets/VSC8541/r_rmac_phy_target_vsc8541.c
+@@ -56,6 +56,7 @@
+  #define RMAC_PHY_REG_WOL_AND_MAC_CONTROL_EDGE_RATE_OFFSET           (0x05)
+  #define RMAC_PHY_REG_WOL_AND_MAC_CONTROL_RMII_CLKOUT_OFFSET         (0x04)
+  #define RMAC_PHY_REG_WOL_AND_MAC_CONTROL_EDGE_RATE_MASK             (0x07)
++ #define RMAC_PHY_REG_WOL_AND_MAC_CONTROL_EDGE_RATE_VALUE            (0x04)   /* 27E2.7:5 = 100b, see the comment in rmac_phy_target_vsc8541_initialize() */
+ 
+ /* Extended Page Access Register Bit Definitions */
+  #define RMAC_PHY_REG_PAGE_REG_ACCESS_MAIN_REG                       (0x00)
+@@ -208,7 +209,10 @@
+     R_RMAC_PHY_Write(p_instance_ctrl, RMAC_PHY_REG_RGMII_CONTROL, reg);
+ 
+     /* Set Edge rate and RMII CLKOUT
+-     * b7:5=0x0:Slowest edge rate
++     * b7:5=0x4:MAC interface edge rate
++     *   modify 2026-11-12 (1 Gigabit FCS errors): was 0x0 = slowest edge rate. VSC8541 datasheet DS60001602D 5.2.4 / Table 6-49:
++     *   default 0x7 (fastest), recommended 0x4 for VDDMAC 3.3V/2.5V and 0x7 for 1.8V/1.5V. The slowest rise/fall time closes
++     *   the eye of RXD[7:0]/RX_DV/RX_CLK at the 125 MHz GMII clock (RX bits wrong at the MCU, no RX_ER from the PHY).
+      * b4=0x1:RMII CLKOUT enable
+      */
+     R_RMAC_PHY_Read(p_instance_ctrl, RMAC_PHY_REG_WOL_AND_MAC_CONTROL, &reg);
+@@ -216,6 +220,7 @@
+     reg &=
+         ~(uint32_t) (RMAC_PHY_REG_WOL_AND_MAC_CONTROL_EDGE_RATE_MASK <<
+                      RMAC_PHY_REG_WOL_AND_MAC_CONTROL_EDGE_RATE_OFFSET);
++    reg |= (RMAC_PHY_REG_WOL_AND_MAC_CONTROL_EDGE_RATE_VALUE << RMAC_PHY_REG_WOL_AND_MAC_CONTROL_EDGE_RATE_OFFSET);
+     reg |= (0x01 << RMAC_PHY_REG_WOL_AND_MAC_CONTROL_RMII_CLKOUT_OFFSET);
+     R_RMAC_PHY_Write(p_instance_ctrl, RMAC_PHY_REG_WOL_AND_MAC_CONTROL, reg);
+ 

@@ -1,0 +1,64 @@
+RAP-4360
+VSC8541 FSP driver forces slowest MAC edge rate (27E2.7:5 = 000b), causing RX FCS errors at 1G GMII
+https://jira.eng.renesas.com/browse/RAP-4360
+
+Board    : EK-RA8T2 (VSC8541 PHY, GMII, 1 Gb/s)
+FSP      : v6.7.0-beta.0
+File     : ra/fsp/src/r_rmac_phy/targets/VSC8541/r_rmac_phy_target_vsc8541.c
+Function : rmac_phy_target_vsc8541_initialize()
+
+
+1. Symptom
+----------
+At 1 Gb/s the MCU counts RX frames with a wrong FCS (RMAC counter MRFMEFC) while the PHY does not report RX_ER.
+On the 6-board chain the errors showed up as Joint COMMAND/FEEDBACK frames with a bad CRC or lost frames.
+At 100 Mb/s the problem does not appear.
+
+
+2. Cause
+--------
+The FSP initialisation clears PHY register 27E2 bits 7:5 (MAC interface edge rate) to 000b, the SLOWEST edge rate:
+
+    b7:5 = 0x0 : Slowest edge rate
+
+VSC8541 datasheet DS60001602D (section 5.2.4, Table 5-4, Table 6-49):
+  - default value is 111b (fastest)
+  - recommended value is 100b for VDDMAC = 3.3 V / 2.5 V, and 111b for VDDMAC = 1.8 V / 1.5 V
+
+With the slowest rise/fall time the eye of RXD[7:0] / RX_DV / RX_CLK closes at the 125 MHz GMII clock. The bits are wrong
+at the MCU and the PHY has no way to flag it, so there is no RX_ER.
+
+
+3. Workaround used in the projects of this package
+--------------------------------------------------
+27E2.7:5 is set to 100b (0x04) in rmac_phy_target_vsc8541_initialize(). The change is in all three projects
+(search for RMAC_PHY_REG_WOL_AND_MAC_CONTROL_EDGE_RATE_VALUE).
+
+If the VDDMAC of your board is 1.8 V use 0x07 instead.
+
+The same change as a patch: vsc8541_edge_rate.patch (unified diff, CRLF line endings). Apply from the CPU1 project root
+against the ORIGINAL file:
+
+    cd tsn_app_cm33_ek_ra8t2_ep_CPU1
+    patch -p1 --binary < vsc8541_edge_rate.patch
+    (or: git apply --ignore-whitespace vsc8541_edge_rate.patch)
+
+Note: "Generate Project Content" in e2 studio overwrites this file, apply the patch again after every Generate.
+
+
+4. Evidence (EK-RA8T2 chain, 1 Gb/s) - limited, not a proof
+------------------------------------------------------------
+  - Before the fix: between 0 and about 90 FCS errors per 5 minutes, different from boot to boot.
+  - After the fix: a first 5-minute run with 0 lost Joint COMMANDs, 0 CRC errors and 0 FCS errors on all ports.
+  - After the fix, 6-board chain: 0 lost / 0 CRC in two 30 s windows.
+  - After the fix, 6-board chain, 1 h 02 min: about 3.67 million Joint COMMANDs, 0 lost, 0 CRC errors, all boards stayed
+    synchronised.
+  - After the fix, 7-board chain, 60 s per run, with cut-through ON and OFF: 0 lost, 0 errors.
+
+These are a few runs, not a statistical test. A repeated test with the unmodified driver (reset several times, clear the RMAC
+counters, 5 minutes each, compare MRFMEFC) is still the way to confirm that this register is the whole cause.
+
+
+5. Status
+---------
+The correct fix belongs in the FSP driver (do not force 000b). See the Jira ticket for the current status.
